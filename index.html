@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#17121a">
+<title>忍者替身计时器</title>
+<style>
+:root{color-scheme:dark;--red:#e34b35;--gold:#f2c45b;--panel:#211b25}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 50% 0%,#58404a 0,#241c29 48%,#100e16 100%);color:#fff;font-family:system-ui,"Noto Sans SC",sans-serif;display:flex;align-items:center;justify-content:center;padding:18px;overflow:hidden}
+body:before{content:"";position:fixed;inset:0;opacity:.12;background:repeating-linear-gradient(135deg,transparent 0 22px,#d8b7a2 23px 24px,transparent 25px 48px);pointer-events:none}
+.app{width:min(100%,480px);position:relative;border:1px solid #84634d;border-radius:24px;background:linear-gradient(160deg,#30252dF2,#17141dF5);box-shadow:0 18px 60px #0009;padding:24px 20px 20px;text-align:center}
+.kicker{font-size:12px;letter-spacing:4px;color:#d4a96b}
+h1{font-size:26px;margin:7px 0 4px;letter-spacing:2px;text-shadow:0 2px 10px #e34b3555}
+.sub{font-size:12px;color:#b9aab1;margin-bottom:22px}
+.status{display:flex;justify-content:space-between;gap:10px;margin-bottom:16px}
+.pill{flex:1;background:#100e16;border:1px solid #5b4549;border-radius:12px;padding:10px 6px}
+.pill small{display:block;color:#bba8a7;font-size:11px;margin-bottom:3px}
+.pill strong{font-size:19px;color:var(--gold);font-variant-numeric:tabular-nums}
+.timer-wrap{width:220px;height:220px;margin:4px auto 20px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--red) var(--progress,0%),#51424a 0);box-shadow:0 0 35px #e34b3520}
+.timer-wrap:before{content:"";position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 40% 25%,#3a303a,#15121a 70%);border:1px solid #81615a}
+.timer-content{z-index:1}
+#time{font-size:56px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#state{margin-top:10px;font-size:13px;color:#d5bca7;letter-spacing:2px}
+.chakra-title{font-size:12px;color:#c6b3ad;letter-spacing:2px;margin:0 0 10px}
+.chakras{display:flex;justify-content:center;gap:12px;margin-bottom:21px}
+.orb{width:38px;height:38px;border-radius:50%;border:2px solid #8e6a4d;background:radial-gradient(circle at 32% 28%,#ffeb9c,#d99b39 38%,#794322 78%);box-shadow:0 0 12px #e7a74466;position:relative}
+.orb:after{content:"";position:absolute;inset:5px;border:1px solid #fff5;border-radius:50%}
+.orb.empty{background:radial-gradient(circle at 35% 30%,#5a555b,#211e26 72%);border-color:#51464e;box-shadow:none;opacity:.55}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:0;border-radius:14px;padding:16px 10px;font-size:16px;font-weight:800;color:#fff;cursor:pointer}
+button:active{transform:scale(.98)}
+#subBtn{grid-column:1/-1;background:linear-gradient(180deg,#f06a4b,#a92726);box-shadow:0 5px 0 #6c1d23,0 10px 22px #d43b3440;font-size:19px;letter-spacing:2px}
+#subBtn:disabled{filter:grayscale(.75);opacity:.55;box-shadow:0 4px 0 #40343a;cursor:not-allowed}
+.secondary{background:linear-gradient(180deg,#554553,#332a38);border:1px solid #76606b;font-size:14px}
+#refill{color:#ffe09a}
+.hint{font-size:11px;color:#9e9098;margin:17px 4px 0;line-height:1.6}
+@media(max-height:700px){.app{padding:15px}.timer-wrap{width:170px;height:170px;margin-bottom:13px}#time{font-size:46px}.orb{width:32px;height:32px}.chakras{margin-bottom:14px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="kicker">忍 · 者 · 修 · 行</div>
+  <h1>替身计时器</h1>
+  <div class="sub">SUBSTITUTION TIMER · 15 SECONDS</div>
+  <section class="status">
+    <div class="pill"><small>替身冷却</small><strong>15 秒</strong></div>
+    <div class="pill"><small>当前查克拉</small><strong id="chakraText">4 / 4</strong></div>
+  </section>
+  <div class="timer-wrap" id="ring">
+    <div class="timer-content"><div id="time">就绪</div><div id="state">等待替身</div></div>
+  </div>
+  <div class="chakra-title">查 克 拉</div>
+  <div class="chakras" id="orbs" aria-label="查克拉数量"></div>
+  <div class="actions">
+    <button id="subBtn">忍术 · 替身</button>
+    <button class="secondary" id="refill">＋ 补充查克拉</button>
+    <button class="secondary" id="reset">⟲ 重置本局</button>
+  </div>
+  <p class="hint">每次替身消耗 1 格查克拉，并进入 15 秒冷却。<br>冷却结束后可再次替身；补充按钮用于手动恢复查克拉。</p>
+</main>
+<script>
+(() => {
+ const MAX=4, CD=15;
+ let chakra=MAX, until=0, ticker=null;
+ const $=id=>document.getElementById(id);
+ function draw(){
+   const left=Math.max(0,Math.ceil((until-Date.now())/1000));
+   $('chakraText').textContent=`${chakra} / ${MAX}`;
+   $('orbs').innerHTML=Array.from({length:MAX},(_,i)=>`<span class="orb ${i>=chakra?'empty':''}"></span>`).join('');
+   $('time').textContent=left>0?`${left}s`:'就绪';
+   $('state').textContent=left>0?'替身冷却中':(chakra>0?'可以替身':'查克拉不足');
+   $('ring').style.setProperty('--progress',`${left/CD*100}%`);
+   $('subBtn').disabled=left>0||chakra<=0;
+   if(left===0&&ticker){clearInterval(ticker);ticker=null;}
+ }
+ $('subBtn').addEventListener('click',()=>{
+   if(Date.now()<until||chakra<=0)return;
+   chakra--; until=Date.now()+CD*1000; draw();
+   ticker=setInterval(draw,100);
+ });
+ $('refill').addEventListener('click',()=>{chakra=Math.min(MAX,chakra+1);draw();});
+ $('reset').addEventListener('click',()=>{if(ticker)clearInterval(ticker);ticker=null;chakra=MAX;until=0;draw();});
+ draw();
+})();
+</script>
+</body>
+</html>
